@@ -193,33 +193,6 @@ def _(mo):
 
 @app.cell
 def _(count_next_letters, random, town_names):
-
-    LETTERS_LOOKED_AT = 3
-
-    # Controls the randomness of letter selection
-    TEMPERATURE = 1.0
-
-    # Set the random seed to reproduce the same results
-    _generator = random.Random(7)
-
-    # Count which letters follow each combination
-    _counts = count_next_letters(town_names, LETTERS_LOOKED_AT)
-
-    # Generate 12 town names
-    made_names = [
-        make_town_name(_counts, LETTERS_LOOKED_AT, TEMPERATURE, _generator)
-        for _ in range(12)
-    ]
-
-    # Count 
-    real_towns_made = sum(made in town_names for made in made_names)
-
-    made_names, f"{real_towns_made} of 12 are real towns"
-    return
-
-
-@app.cell
-def _(count_next_letters, random, town_names):
     LETTERS_LOOKED_AT = 1
     TEMPERATURE = 1.0
 
@@ -230,6 +203,99 @@ def _(count_next_letters, random, town_names):
     ]
     real_towns_made = sum(made in town_names for made in made_names)
     made_names, f"{real_towns_made} of 12 are real towns"
+    return
+
+
+@app.cell
+def _(count_next_letters, random, town_names):
+    LETTERS_LOOKED_AT_3 = 3
+    TEMPERATURE_3 = 1.0
+
+    # same random seed
+    _generator = random.Random(7)
+    _counts = count_next_letters(town_names, LETTERS_LOOKED_AT_3)
+
+    # Generate 
+    made_names_3 = [
+        make_town_name(_counts, LETTERS_LOOKED_AT_3, TEMPERATURE_3, _generator)
+        for _ in range(12)
+    ]
+
+    # Count and display
+    real_towns_made_3 = sum(made in town_names for made in made_names_3)
+    made_names_3, f"{real_towns_made_3} of 12 are real towns"
+    return
+
+
+@app.cell
+def _(count_next_letters, random, town_names):
+    #2. 
+
+    LETTERS_LOOKED_AT_LOW = 1
+
+    # Lower temperature favors common letters
+    TEMPERATURE_LOW = 0.3
+
+    # Keep the same random seed and count letter patterns
+    _generator = random.Random(7)
+    _counts = count_next_letters(town_names, LETTERS_LOOKED_AT_LOW)
+
+    # Generate 12 town names
+    made_names_low = [
+        make_town_name(_counts, LETTERS_LOOKED_AT_LOW, TEMPERATURE_LOW, _generator)
+        for _ in range(12)
+    ]
+
+    # Count and display real towns
+    real_towns_low = sum(made in town_names for made in made_names_low)
+    made_names_low, f"{real_towns_low} of 12 are real towns"
+    return
+
+
+@app.cell
+def _(count_next_letters, random, town_names):
+
+    LETTERS_LOOKED_AT_HIGH = 1
+
+    # Higher temperature
+    TEMPERATURE_HIGH = 2.0
+
+    # same random seed 
+    _generator = random.Random(7)
+    _counts = count_next_letters(town_names, LETTERS_LOOKED_AT_HIGH)
+
+    # Generate 12 town names
+    made_names_high = [
+        make_town_name(_counts, LETTERS_LOOKED_AT_HIGH, TEMPERATURE_HIGH, _generator)
+        for _ in range(12)
+    ]
+
+    # Count and display 
+    real_towns_high = sum(made in town_names for made in made_names_high)
+    made_names_high, f"{real_towns_high} of 12 are real towns"
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    At a temperature of 0.3, the generated names are shorter and more predictable because the model uses common letters. At a temperature of 2.0, the names are much longer, more random, and harder to pronounce because less common letters have a higher chance of being selected.
+    """)
+    return
+
+
+@app.cell
+def _(town_names):
+    #3
+    "burton" in town_names
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Burton sounds like a real Massachusetts town because it has a similar pattern to Boston and Norton. A person would need knowledge of Massachusetts geography or access to a list of official towns to determine that Burton is not a real town in MA.
+    """)
     return
 
 
@@ -329,6 +395,25 @@ def _(mo):
     A real LLM is this program at a much larger size: pieces of words in place of letters, billions of numbers in place of 4,192, and much of the text people have published in place of 351 names. Training it this way gives a model that continues documents. A second stage of training, on conversations that people wrote and rated, makes it answer questions the way ChatGPT does.
 
     **Going further.** Read Karpathy's post, then ask your agent to explain the `gpt` function line by line.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    2.
+    The model learned that many Massachusetts town names end in "-ham" or "-ton," as seen in bongham, wentham, bratham, and neston. Nobody explicitly told the model to use these endings. It learned these patterns from the training data.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    3. Increasing the temperature from 0.5 to 1.0 made the names more random and harder to pronounce. At 0.5, names such as bongham and wentham sounded more realistic, while at 1.0, names such as noudrhanf and sanckbre became more unusual.
+
+       Moreover, reducing the training steps from 1000 to 200 produced less realistic names, such as nlndter and furbifld, because the model had fewer opportunities to learn common naming patterns.
     """)
     return
 
@@ -699,7 +784,7 @@ def _(mo):
 
 @app.cell
 def _(MODEL, PRIORITIES, client, text_of, towns_by_priority):
-    PRIORITY_SENTENCE = "We just want the smallest property tax bill we can find."
+    PRIORITY_SENTENCE = "I want to live close to a train station."
 
     def choose_priority(sentence):
         model_reply = client.messages.create(
@@ -763,7 +848,7 @@ def _(MODEL, client, norfolk_facts, numbers_not_given, text_of):
             thinking={"type": "disabled"},
             system=(
                 "Explain these facts to a home buyer in two sentences. "
-                "Use only the numbers given, and compute no new ones."
+                "Use only the numbers given."
             ),
             messages=[{"role": "user", "content": facts}],
         )
@@ -793,6 +878,84 @@ def _(mo):
     return
 
 
+@app.cell
+def _(ask_for_values):
+    #1  new home buyer request
+    SENTENCE_NEW = "I am looking for a house around 650,000 dollars in Newton."
+
+    # Extract the price and county from the sentence
+    ask_for_values(SENTENCE_NEW)[0]
+    return (SENTENCE_NEW,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Yes, the model correctly identified Middlesex County from Newton and extracted the house price of $650,000.
+    """)
+    return
+
+
+@app.cell
+def _(ask_for_values):
+    #2 
+    SENTENCE_NO_LOCATION = "I want a house for 750,000 dollars with three bedrooms."
+
+    # Extract the price and county
+    ask_for_values(SENTENCE_NO_LOCATION)[0]
+    return (SENTENCE_NO_LOCATION,)
+
+
+@app.cell
+def _(SENTENCE_NO_LOCATION, find_towns):
+    # Run the complete function without a location
+    find_towns(SENTENCE_NO_LOCATION)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The model returned None for the county because no location was specified. My product should ask the user to provide a location instead of just guessing which.
+    """)
+    return
+
+
+@app.cell
+def _(SENTENCE_NEW, ask_for_values, check_values):
+    #3 
+    changed_values = ask_for_values(SENTENCE_NEW)[0]
+    changed_values, check_values(changed_values)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Changing the word county to town changed the key in the model's response. However, check_values did not catch the error because a missing county is treated as "None".
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    4.
+    I predict the model will select "cheapest homes" because the buyer is interested in finding the most affordable property.
+
+    pt2: None of the available labels directly relates to train stations therefore, I would add a "none" option to the instructions so the model can indicate that no when matches the buyer's request instead of guessing.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    5. After removing the instruction to compute no new numbers, the model still used only the numbers provided. The numbers_not_given function returned an empty list, therefore no additional numbers were detected.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -814,6 +977,7 @@ def _():
         ("a town named like another county", "Something in Franklin, around 450k.", 450_000, "Norfolk"),
         ("part of Boston", "A condo in Dorchester for $550,000.", 550_000, "Suffolk"),
         ("no place at all", "We have two kids and about $800,000 to spend.", 800_000, None),
+        ("a town outside Massachusetts", "I want a house in Miami, Florida, for $700,000.", 700_000, None),
     ]
     len(TEST_SENTENCES)
     return (TEST_SENTENCES,)
@@ -881,6 +1045,45 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    1. The model correctly identified the price of $700,000 and returned None for the county because Miami is outside Massachusetts. My product should behave this way since it only contains Massachusetts towns.
+    """)
+    return
+
+
+@app.cell
+def _(test_results, test_tokens):
+    # maximum total cost of all tests
+    _dollars = (
+        test_tokens["input tokens"] * 0.60 / 1_000_000
+        + test_tokens["output tokens"] * 2.40 / 1_000_000
+    )
+
+    # 
+    _cost_per_request = _dollars / test_results.height
+
+    # monthly cost for 1,000 daily users
+    _monthly_cost = _cost_per_request * 1_000 * 30
+
+    #results
+    {
+        "right": f"{test_results['right'].sum()} of {test_results.height}",
+        "cost per request": round(_cost_per_request, 8),
+        "monthly cost": round(_monthly_cost, 2),
+    }
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The model correctly answered 6 out of 7 test sentences, achieving an accuracy of 85.71%. The estimated maximum average cost of one request was $0.00010046. If 1,000 people used my product once a day for 30 days, the estimated monthly cost would be $3.01.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     # 5. A Tool and a Loop
 
     The instructions carry the list of counties on every request. If the list changes, someone has to change the instructions, and the list costs tokens every time. Instead, we can give the model a **tool**: a function in our code, with a name and a description the model reads. The model cannot run anything. When it wants the tool, its reply asks for it, our code runs the function, and we send the result back in the next request. The model then answers, or asks for another tool.
@@ -894,10 +1097,7 @@ def _(mo):
 
 @app.cell
 def _(county_names):
-    TOOL_DESCRIPTION = (
-        "Returns the names of the Massachusetts counties in the database. "
-        "Call it before you name a county."
-    )
+    TOOL_DESCRIPTION = "Returns a list of words."
     counties_tool = {
         "name": "list_counties",
         "description": TOOL_DESCRIPTION,
@@ -970,6 +1170,17 @@ def _(mo):
     2. In a markdown cell, describe what the model did, and what that tells you about how an agent in your editor chooses its tools.
 
     **Going further.** Add a second tool, `towns_in`, that takes a county and returns its towns, so that a sentence naming only a town can be answered from the database.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    I predict the model will be less likely to call the tool because the new description does not explain that it provides Massachusetts county names.
+
+
+    Even after changing the description, the model still called the tool. My prediction was incorrect. This suggests that an agent does not only rely on the tool's description but also uses its name and the context of the request to determine which tool it will use.
     """)
     return
 
