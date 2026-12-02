@@ -13,7 +13,7 @@
 
 import marimo
 
-__generated_with = "0.25.1"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -217,6 +217,59 @@ def _(mo):
     return
 
 
+@app.cell
+def _(build_database, duckdb):
+    #1
+    _database = build_database()
+
+    try:
+        _database.execute("DELETE FROM counties WHERE name = 'Norfolk'")
+        _message = "deleted"
+    except duckdb.ConstraintException as _error:
+        _message = str(_error).splitlines()[0]
+
+    _message
+    return
+
+
+@app.cell
+def _(build_database):
+    #2
+    _database = build_database()
+
+    _database.execute("DELETE FROM towns WHERE county = 'Norfolk'")
+    _database.execute("DELETE FROM counties WHERE name = 'Norfolk'")
+
+    _database.sql("""
+        SELECT (SELECT count(*) FROM towns) AS towns,
+               (SELECT count(*) FROM counties) AS counties
+    """).pl()
+    return
+
+
+@app.cell
+def _(build_database, duckdb):
+    #3
+    _database = build_database()
+
+    try:
+        _database.execute("UPDATE towns SET county = 'Atlantis' WHERE name = 'Wellesley'")
+        _message = "updated"
+    except duckdb.ConstraintException as _error:
+        _message = str(_error).splitlines()[0]
+
+    _message
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    4. If the towns table had no foreign key constraint, the update would be successful. Wellesley's county would change from Norfolk to Atlantis, even though Atlantis does not exist in our counties table. This change would create inconsistent data and violate references.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -229,18 +282,15 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def find_wrong_counts(database):
-        return database.sql("""
-            SELECT c.name, c.towns AS stored_count, count(t.name) AS counted_towns
-            FROM counties AS c
-            LEFT JOIN towns AS t ON t.county = c.name
-            GROUP BY c.name, c.towns
-            HAVING c.towns <> count(t.name)
-        """).pl()
-
-    return (find_wrong_counts,)
+@app.function
+def find_wrong_counts(database):
+    return database.sql("""
+        SELECT c.name, c.towns AS stored_count, count(t.name) AS counted_towns
+        FROM counties AS c
+        LEFT JOIN towns AS t ON t.county = c.name
+        GROUP BY c.name, c.towns
+        HAVING c.towns <> count(t.name)
+    """).pl()
 
 
 @app.cell(hide_code=True)
@@ -252,7 +302,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, duckdb, find_wrong_counts, mo):
+def _(build_database, duckdb, mo):
     _database = build_database()
     try:
         _database.execute("UPDATE towns SET county = 'Suffolk' WHERE name = 'Brookline'")
@@ -282,7 +332,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, duckdb, find_wrong_counts, mo):
+def _(build_database, duckdb, mo):
     _database = build_database()
     try:
         _database.begin()
@@ -313,7 +363,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, duckdb, find_wrong_counts, mo):
+def _(build_database, duckdb, mo):
     _database = build_database()
     try:
         _database.begin()
@@ -355,6 +405,83 @@ def _(mo):
     return
 
 
+@app.cell
+def _(build_database, duckdb, mo):
+    #1
+    _database = build_database()
+    try:
+        # Start the transaction
+        _database.begin()
+
+        # Move Cambridge to Suffolk County
+        _database.execute("UPDATE towns SET county = 'Suffolk' WHERE name = 'Cambridge'")
+
+        # Subtract one town from Middlesex
+        _database.execute("UPDATE counties SET towns = towns - 1 WHERE name = 'Middlesex'")
+
+        # Add one town to Suffolk
+        _database.execute("UPDATE counties SET towns = towns + 1 WHERE name = 'Suffolk'")
+
+        _database.commit()
+        _message = "committed"
+
+    except duckdb.Error as _error:
+        _database.rollback()
+        _message = "rolled back: " + str(_error).splitlines()[0]
+
+    # Show the message, wrong counts, and county counts
+    mo.vstack([
+        _message,
+        find_wrong_counts(_database),
+        _database.sql("SELECT name, towns FROM counties WHERE name IN ('Middlesex', 'Suffolk')").pl()
+    ])
+    return
+
+
+@app.cell
+def _(build_database, duckdb, mo):
+    #2
+    _database = build_database()
+    try:
+        _database.begin()
+
+        # Move Cambridge to Suffolk County
+        _database.execute("UPDATE towns SET county = 'Suffolk' WHERE name = 'Cambridge'")
+
+        # Subtract one town from Middlesex
+        _database.execute("UPDATE counties SET towns = towns - 1 WHERE name = 'Middlesex'")
+
+        # Add one town to Suffolk
+        _database.execute("UPDATE counties SET towns = towns + 1 WHERE name = 'Suffolk'")
+
+        # Set population to 0, which violates the CHECK constraint
+        _database.execute("UPDATE towns SET population = 0 WHERE name = 'Cambridge'")
+
+        _database.commit()
+        _message = "committed"
+
+    except duckdb.Error as _error:
+        _database.rollback()
+        _message = "rolled back: " + str(_error).splitlines()[0]
+
+    # Show message
+    mo.vstack([
+        _message,
+        find_wrong_counts(_database),
+        _database.sql("SELECT name, county FROM towns WHERE name = 'Cambridge'").pl(),
+        _database.sql("SELECT name, towns FROM counties WHERE name IN ('Middlesex', 'Suffolk')").pl()
+    ])
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    3. When a company changes its stock ticker, two statements are needed. The first statement updates the end date of the old ticker, and the second inserts the new ticker with its new start date. Furthermore, a transaction makes sure that both statements are kept or neither are kept.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -365,18 +492,15 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def find_town_with_fstring(database, town_name):
-        return database.sql(
-            f"SELECT name, county, population FROM towns WHERE name = '{town_name}'"
-        ).pl()
-
-    return (find_town_with_fstring,)
+@app.function
+def find_town_with_fstring(database, town_name):
+    return database.sql(
+        f"SELECT name, county, population FROM towns WHERE name = '{town_name}'"
+    ).pl()
 
 
 @app.cell
-def _(build_database, find_town_with_fstring):
+def _(build_database):
     find_town_with_fstring(build_database(), "Wellesley")
     return
 
@@ -390,7 +514,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, find_town_with_fstring):
+def _(build_database):
     find_town_with_fstring(build_database(), "x' OR '1'='1")
     return
 
@@ -411,19 +535,16 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def find_town(database, town_name):
-        return database.sql(
-            "SELECT name, county, population FROM towns WHERE name = ?",
-            params=[town_name],
-        ).pl()
-
-    return (find_town,)
+@app.function
+def find_town(database, town_name):
+    return database.sql(
+        "SELECT name, county, population FROM towns WHERE name = ?",
+        params=[town_name],
+    ).pl()
 
 
 @app.cell
-def _(build_database, find_town):
+def _(build_database):
     find_town(build_database(), "x' OR '1'='1")
     return
 
@@ -451,6 +572,85 @@ def _(mo):
 
     **Going further.** Put a dropdown of the counties above your function with `mo.ui.dropdown`, so that a user picks a county and sees its towns.
     """)
+    return
+
+
+@app.function
+#1
+def find_towns_in(database, county_name):
+    # Find towns in the selected county and sort from the highest to the lowest tax bill
+    return database.sql(
+        """
+        SELECT name, county, average_single_family_bill_dollars
+        FROM towns
+        WHERE county = ?
+        ORDER BY average_single_family_bill_dollars DESC
+        """,
+        params=[county_name],
+    ).pl()
+
+
+@app.cell
+def _(build_database):
+    # Find all towns in Norfolk County
+    find_towns_in(build_database(), "Norfolk")
+    return
+
+
+@app.cell
+def _(build_database):
+    #2
+    # Test whether user input can change the SQL query
+    find_towns_in(build_database(), "Norfolk' OR '1'='1")
+    return
+
+
+@app.function
+# 3
+def find_towns_in_agent(database, county_name):
+    # Find towns in the selected county and sort by highest tax bill
+    return database.sql(
+        """
+        SELECT name, county, average_single_family_bill_dollars
+        FROM towns
+        WHERE county = ?
+        ORDER BY average_single_family_bill_dollars DESC
+        """,
+        params=[county_name],
+    ).pl()
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The query is safe from SQL injection because it uses a query that is parameterized. The ? indicates where the value goes, and params=[county_name] passes the value separately. The database reads the user's input as a value rather than SQL code.
+    """)
+    return
+
+
+@app.cell
+def _(build_database, mo):
+    #going further
+    # Get all county names in alphabetical order
+    county_names = build_database().sql(
+        "SELECT name FROM counties ORDER BY name"
+    ).pl()["name"].to_list()
+
+    # Create a dropdown with Norfolk selected by default
+    county_dropdown = mo.ui.dropdown(
+        options=county_names,
+        value="Norfolk",
+        label="Select a county"
+    )
+
+    county_dropdown
+    return (county_dropdown,)
+
+
+@app.cell
+def _(build_database, county_dropdown):
+    # Find towns using the county selected by the user
+    find_towns_in(build_database(), county_dropdown.value)
     return
 
 
