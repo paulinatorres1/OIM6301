@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.25.2"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -152,22 +152,19 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def make_town_name(counts, letters_looked_at, temperature, generator):
-        context = "^" * letters_looked_at
-        letters = []
-        for _ in range(30):
-            options = counts[context]
-            weights = [count ** (1 / temperature) for count in options.values()]
-            letter = generator.choices(list(options), weights=weights)[0]
-            if letter == "$":
-                break
-            letters.append(letter)
-            context = (context + letter)[-letters_looked_at:]
-        return "".join(letters)
-
-    return (make_town_name,)
+@app.function
+def make_town_name(counts, letters_looked_at, temperature, generator):
+    context = "^" * letters_looked_at
+    letters = []
+    for _ in range(30):
+        options = counts[context]
+        weights = [count ** (1 / temperature) for count in options.values()]
+        letter = generator.choices(list(options), weights=weights)[0]
+        if letter == "$":
+            break
+        letters.append(letter)
+        context = (context + letter)[-letters_looked_at:]
+    return "".join(letters)
 
 
 @app.cell(hide_code=True)
@@ -186,8 +183,43 @@ def _(mo):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    1. I expect more real towns when increasing LETTERS_LOOKED_AT from 1 to 3 because the model has more context to predict correctly the next letter, allowing it to recognize more patterns from Massachusetts real town names.
+    """)
+    return
+
+
 @app.cell
-def _(count_next_letters, make_town_name, random, town_names):
+def _(count_next_letters, random, town_names):
+
+    LETTERS_LOOKED_AT = 3
+
+    # Controls the randomness of letter selection
+    TEMPERATURE = 1.0
+
+    # Set the random seed to reproduce the same results
+    _generator = random.Random(7)
+
+    # Count which letters follow each combination
+    _counts = count_next_letters(town_names, LETTERS_LOOKED_AT)
+
+    # Generate 12 town names
+    made_names = [
+        make_town_name(_counts, LETTERS_LOOKED_AT, TEMPERATURE, _generator)
+        for _ in range(12)
+    ]
+
+    # Count 
+    real_towns_made = sum(made in town_names for made in made_names)
+
+    made_names, f"{real_towns_made} of 12 are real towns"
+    return
+
+
+@app.cell
+def _(count_next_letters, random, town_names):
     LETTERS_LOOKED_AT = 1
     TEMPERATURE = 1.0
 
@@ -210,7 +242,7 @@ def _(mo):
 
 
 @app.cell
-def _(count_next_letters, make_town_name, pl, random, town_names):
+def _(count_next_letters, pl, random, town_names):
     _symbols = len(set("".join(town_names))) + 1
     _rows = []
     for _letters in range(1, 6):
